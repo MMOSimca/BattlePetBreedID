@@ -8512,7 +8512,7 @@ function BPBID_Arrays.InitializeArrays()
     BPBID_Arrays.BreedsPerSpecies[3274] = {7}
     BPBID_Arrays.BreedsPerSpecies[3275] = {5}
     BPBID_Arrays.BreedsPerSpecies[3276] = {3, 5, 8, 9}
-    BPBID_Arrays.BreedsPerSpecies[3277] = false
+    BPBID_Arrays.BreedsPerSpecies[3277] = {5}
     BPBID_Arrays.BreedsPerSpecies[3278] = {5}
     BPBID_Arrays.BreedsPerSpecies[3279] = {12}
     BPBID_Arrays.BreedsPerSpecies[3280] = {6}
@@ -8599,7 +8599,7 @@ function BPBID_Arrays.InitializeArrays()
     BPBID_Arrays.BreedsPerSpecies[3361] = {3}
     BPBID_Arrays.BreedsPerSpecies[3362] = {3}
     BPBID_Arrays.BreedsPerSpecies[3363] = false
-    BPBID_Arrays.BreedsPerSpecies[3364] = false
+    BPBID_Arrays.BreedsPerSpecies[3364] = {8}
     BPBID_Arrays.BreedsPerSpecies[3365] = {3}
     BPBID_Arrays.BreedsPerSpecies[3366] = {3, 4, 8, 10}
     BPBID_Arrays.BreedsPerSpecies[3367] = {3, 6, 7}
@@ -10025,7 +10025,7 @@ function BPBID_Arrays.InitializeArrays()
     BPBID_Arrays.BreedsPerSpecies[4787] = false
     BPBID_Arrays.BreedsPerSpecies[4788] = false
     BPBID_Arrays.BreedsPerSpecies[4789] = false
-    BPBID_Arrays.BreedsPerSpecies[4790] = false
+    BPBID_Arrays.BreedsPerSpecies[4790] = {6}
     BPBID_Arrays.BreedsPerSpecies[4791] = {9}
     BPBID_Arrays.BreedsPerSpecies[4792] = false
     BPBID_Arrays.BreedsPerSpecies[4793] = {9}
@@ -10134,7 +10134,7 @@ function BPBID_Arrays.InitializeArrays()
     BPBID_Arrays.BreedsPerSpecies[4896] = false
     BPBID_Arrays.BreedsPerSpecies[4897] = {7}
     BPBID_Arrays.BreedsPerSpecies[4898] = {6}
-    BPBID_Arrays.BreedsPerSpecies[4899] = false
+    BPBID_Arrays.BreedsPerSpecies[4899] = {11}
     BPBID_Arrays.BreedsPerSpecies[4900] = {10}
     BPBID_Arrays.BreedsPerSpecies[4901] = {4}
     BPBID_Arrays.BreedsPerSpecies[4902] = false
