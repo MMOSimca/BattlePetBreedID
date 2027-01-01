@@ -157,6 +157,8 @@ defaultButton:SetText("Set Defaults")
 defaultButton:SetPoint("TOPLEFT", description, "BOTTOMLEFT", 0, -16)
 
 local shoutOuts = "Shoutout to the following for their various assists!\n" ..
+                  "- Adal4\n" ..
+                  "- KyrosKrane\n" ..
                   "- NoctusMirus-Proudmoore (Americas & Oceanic)\n" ..
                   "- Ro"
 local shoutOut = CreateText(mainPage, "GameFontWhite", shoutOuts)
