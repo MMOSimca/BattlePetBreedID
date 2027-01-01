@@ -602,3 +602,8 @@ end
 
 -- Set our event handler function
 BPBID_Events:SetScript("OnEvent", BPBID_Events_OnEvent)
+
+-- Allow other files to read the options
+function GetBPBIDPreferences()
+    return BPBID_Options
+end
