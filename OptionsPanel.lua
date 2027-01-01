@@ -53,11 +53,11 @@ local DEFAULTS = {
         PrimaryBattle      = true,  -- In Battle (on primary pets for both owners)
     },
     Tooltips = {
-        BattleTooltip      = true,
-        BPT                = true,
+        BattleTooltip      = true,  -- Show In Battle
+        BPT                = true,  -- Show On Items
         Enabled            = true,  -- Master switch
-        FBPT               = true,
-        PJT                = true,
+        FBPT               = true,  -- Show On Chat Links
+        PJT                = true,  -- Show In the Pet Journal
     },
 }
 
@@ -155,6 +155,12 @@ local defaultButton = CreateFrame("Button", nil, mainPage, "UIPanelButtonTemplat
 defaultButton:SetSize(110, 24)
 defaultButton:SetText("Set Defaults")
 defaultButton:SetPoint("TOPLEFT", description, "BOTTOMLEFT", 0, -16)
+
+local shoutOuts = "Shoutout to the following for their various assists!\n" ..
+                  "- NoctusMirus-Proudmoore (Americas & Oceanic)\n" ..
+                  "- Ro"
+local shoutOut = CreateText(mainPage, "GameFontWhite", shoutOuts)
+shoutOut:SetPoint("TOPLEFT", defaultButton, "BOTTOMLEFT", 0, -32)
 
 ---------------------------------------------------------------------------
 -- Access Options page
