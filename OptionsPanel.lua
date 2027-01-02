@@ -163,7 +163,7 @@ local shoutOuts = "Shoutout to the following for their various assists!\n" ..
                   "- KyrosKrane\n" ..
                   "- NoctusMirus-Proudmoore (Americas & Oceanic)\n" ..
                   "- olescheller\n" ..
-                  "- Ro" ..
+                  "- Ro\n" ..
                   "- skupfer"
 local shoutOut = CreateText(mainPage, "GameFontWhite", shoutOuts)
 shoutOut:SetPoint("TOPLEFT", defaultButton, "BOTTOMLEFT", 0, -32)
