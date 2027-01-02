@@ -4,614 +4,392 @@ Written by: Simca@Malfurion-US
 Thanks to Hugh@Burning-Blade, a co-author for the first few versions of the AddOn.
 
 Special thanks to Ro for inspiration for the overall structure of this options panel (and the title/version/description code)
+
+Page breakout reformatting originally by NoctusMirus@Proudmoore-US
+
+Pages:
+    Main            title, version, author, description, Set Defaults
+    Access Options  title only (to be filled in later)
+    Breed Options   format dropdown, "Show BreedIDs in the Name line..."
+    Tool Tips       tooltip toggles and tooltip contents
 ]]--
 
 --GLOBALS: BPBID_Options
 
---[[
-(BPBID_Options.format) CHANGING TEXT BLURB BELOW FORMAT DROPDOWN MENU
-
-Show BreedIDs in the Name line...
-BPBID_Options.Names.PrimaryBattle: In Battle (on primary pets for both owners)
-BPBID_Options.Names.BattleTooltip: In PrimaryBattlePetUnitTooltip's header (in-battle tooltips)
-BPBID_Options.Names.BPT: In BattlePetTooltip's header (items)
-BPBID_Options.Names.FBPT: In FloatingBattlePetTooltip's header (chat links)
-BPBID_Options.Names.HSFUpdate: In the Pet Journal scrolling frame
-    BPBID_Options.Names.HSFUpdateRarity: Color Pet Journal scrolling frame by rarity
-BPBID_Options.Names.PJT: In the Pet Journal tooltips
-    BPBID_Options.Names.PJTRarity: Color Pet Journal tooltip headers by rarity
-
-BPBID_Options.Tooltips.Enabled: Enable Battle Pet BreedID Tooltips
-Show Battle Pet BreedID Tooltips...
-BPBID_Options.Tooltips.BattleTooltip: In Battle (PrimaryBattlePetUnitTooltip)
-BPBID_Options.Tooltips.BPT: On Items (BattlePetTooltip)
-BPBID_Options.Tooltips.FBPT: On Chat Links (FloatingBattlePetTooltip)
-BPBID_Options.Tooltips.PJT: In the Pet Journal (GameTooltip)
-
-In Tooltips, show...
-BPBID_Options.Breedtip.Current: Current pet's breed
-BPBID_Options.Breedtip.Possible: Current pet's possible breeds
-BPBID_Options.Breedtip.SpeciesBase: Pet species' base stats
-BPBID_Options.Breedtip.CurrentStats: Current breed's base stats (level 1 Poor)
-BPBID_Options.Breedtip.AllStats: All breed's base stats (level 1 Poor)
-BPBID_Options.Breedtip.CurrentStats25: Current breed's stats at level 25
-    BPBID_Options.Breedtip.CurrentStats25Rare: Always assume pet will be Rare at level 25
-BPBID_Options.Breedtip.AllStats25: All breeds' stats at level 25
-    BPBID_Options.Breedtip.AllStats25Rare: Always assume pet will be Rare at level 25
---]]
-
 -- Get folder path and set addon namespace
 local addonname, internal = ...
-
--- Create options panel
-local Options = CreateFrame("Frame")
 local properName = "Battle Pet BreedID"
 
--- Variable for easy positioning
-local lastcheckbox
+---------------------------------------------------------------------------
+-- Default settings
+---------------------------------------------------------------------------
+local DEFAULTS = {
+    format = 3,
+    Access = {
+        AddOnsCompartment = true,   -- Show in Blizzard's AddOns Compartment
+        --uncomment next line and remove this if a minimap button is added
+        --MiniMapButton     = true,   -- Show on Blizzard's MiniMap
+    },
+    Breedtip = {
+        AllStats           = false, -- All breeds' base stats (level 1 Poor)
+        AllStats25         = true,  -- All breeds' stats at level 25
+        AllStats25Rare     = true,  -- Assume Rare at level 25
+        Collected          = true,  -- Current pet's collected breeds
+        Current            = true,  -- Current pet's breed
+        CurrentStats       = false, -- Current breed's base stats (level 1 Poor)
+        CurrentStats25     = true,  -- Current breed's stats at level 25
+        CurrentStats25Rare = true,  -- Assume Rare at level 25
+        Possible           = true,  -- Current pet's possible breeds
+        SpeciesBase        = false, -- Species' base stats
+    },
+    Names = {
+        BattleTooltip      = true,  -- In-battle tooltip headers
+        BPT                = true,  -- Item tooltip headers
+        FBPT               = true,  -- Chat link tooltip headers
+        HSFUpdate          = true,  -- Pet Journal scrolling frame
+        HSFUpdateRarity    = true,  -- Color scrolling frame by rarity
+        PJT                = true,  -- Pet Journal tooltip header
+        PJTRarity          = false, -- Color Pet Journal tooltip headers by rarity
+        PrimaryBattle      = true,  -- In Battle (on primary pets for both owners)
+    },
+    Tooltips = {
+        BattleTooltip      = true,  -- Show In Battle
+        BPT                = true,  -- Show On Items
+        Enabled            = true,  -- Master switch
+        FBPT               = true,  -- Show On Chat Links
+        PJT                = true,  -- Show In the Pet Journal
+    },
+}
 
--- Ro's CreateFont function for easy FontString creation
-local function CreateFont(fontName, r, g, b, anchorPoint, relativeTo, relativePoint, cx, cy, xoff, yoff, text)
-    local font = Options:CreateFontString(nil, "BACKGROUND", fontName)
+---------------------------------------------------------------------------
+-- Widget helpers
+---------------------------------------------------------------------------
+local function CreatePage(titleText)
+    local page = CreateFrame("Frame")
+    page:Hide() -- so that OnShow fires the first time the page is displayed
+
+    page.title = page:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    page.title:SetPoint("TOPLEFT", 16, -16)
+    page.title:SetText(titleText)
+    return page
+end
+
+local function CreateText(parent, fontName, text)
+    local font = parent:CreateFontString(nil, "ARTWORK", fontName)
     font:SetJustifyH("LEFT")
     font:SetJustifyV("TOP")
-    if type(r) == "string" then -- R is text, no positioning
-        text = r
-    else
-        if r then
-            font:SetTextColor(r, g, b, 1)
-        end
-        font:SetSize(cx, cy)
-        font:SetPoint(anchorPoint, relativeTo, relativePoint, xoff, yoff)
-    end
     font:SetText(text)
     return font
 end
 
--- My CreateCheckbox function for easy Checkbox creation (going to need lots and lots)
-local function CreateCheckbox(text, height, width, anchorPoint, relativeTo, relativePoint, xoff, yoff, font)
-    local checkbox = CreateFrame("CheckButton", nil, Options, "UICheckButtonTemplate")
-    checkbox:SetPoint(anchorPoint, relativeTo, relativePoint, xoff, yoff)
-    checkbox:SetSize(height, width)
-    local realfont = font or "GameFontNormal"
-    checkbox.text:SetFontObject(realfont)
-    checkbox.text:SetText(" " .. text)
-    lastcheckbox = checkbox
-    return checkbox
+local function CreateHeading(parent, text)
+    local font = CreateText(parent, "GameFontNormal", text)
+    font:SetTextColor(1, 1, 1, 1)
+    return font
 end
 
--- Similar function for buttons
-local function CreateButton(text, height, width, anchorPoint, relativeTo, relativePoint, xoff, yoff)
-    local button = CreateFrame("Button", nil, Options, "UIPanelButtonTemplate")
-    button:SetPoint(anchorPoint, relativeTo, relativePoint, xoff, yoff)
-    button:SetSize(height, width)
-    button:SetText(text)
-    return button
+---------------------------------------------------------------------------
+-- Pages
+---------------------------------------------------------------------------
+local mainPage = CreatePage(properName)
+local accessPage = CreatePage("Access Options")
+local breedPage = CreatePage("Breed Options")
+local tooltipPage = CreatePage("Tool Tips")
+
+---------------------------------------------------------------------------
+-- Checkbox column builder
+---------------------------------------------------------------------------
+local checkboxes = {} -- every checkbox, in creation order
+local OnCheckboxClick -- defined further down
+
+-- Returns a function that stacks headings and checkboxes under "anchor"
+local function NewColumn(page, anchor, x, y)
+    local last, lastIndent = anchor, 0
+    local column = {}
+
+    local function Place(widget, indent, gap)
+        local point = (last == anchor) and "TOPLEFT" or "BOTTOMLEFT"
+        local dx = (last == anchor) and x or (indent - lastIndent)
+        local dy = (last == anchor) and y or -gap
+        widget:SetPoint("TOPLEFT", last, point, dx, dy)
+        last, lastIndent = widget, indent
+    end
+
+    function column.Heading(text)
+        Place(CreateHeading(page, text), 0, 12)
+    end
+
+    -- isChild makes a small, indented checkbox
+    function column.Checkbox(group, key, text, isChild)
+        local box = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+        local size = isChild and 16 or 32
+        box:SetSize(size, size)
+        box.text:SetFontObject(isChild and "GameFontNormalSmall" or "GameFontNormal")
+        box.text:SetText(" " .. text)
+        box.group, box.key = group, key
+        box:SetScript("OnClick", function(self) OnCheckboxClick(self) end)
+        Place(box, isChild and 32 or 0, 0)
+        table.insert(checkboxes, box)
+    end
+
+    return column
 end
 
--- Create title, version, author, and description fields
-local title = CreateFont("GameFontNormalLarge", properName)
-title:SetPoint("TOPLEFT", 16, -16)
-local ver = CreateFont("GameFontNormalSmall", "version "..C_AddOns.GetAddOnMetadata(addonname, "Version"))
-ver:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 4, 0)
-local auth = CreateFont("GameFontNormalSmall", "created by "..C_AddOns.GetAddOnMetadata(addonname, "Author"))
-auth:SetPoint("BOTTOMLEFT", ver, "BOTTOMRIGHT", 3, 0)
-local desc = CreateFont("GameFontHighlight", nil, nil, nil, "TOPLEFT", title, "BOTTOMLEFT", 580, 40, 0, -8, "Battle Pet BreedID displays the BreedID of pets in your journal, in battle, in chat links, and in item tooltips.")
+---------------------------------------------------------------------------
+-- Main page
+---------------------------------------------------------------------------
+local version = CreateText(mainPage, "GameFontNormalSmall",
+    "version " .. C_AddOns.GetAddOnMetadata(addonname, "Version"))
+version:SetPoint("TOPLEFT", mainPage.title, "BOTTOMLEFT", 0, -8)
 
--- Create dropdownmenu
-if not BPBID_OptionsFormatMenu then
-    CreateFrame("Button", "BPBID_OptionsFormatMenu", Options, "UIDropDownMenuTemplate")
-end
+local author = CreateText(mainPage, "GameFontNormalSmall",
+    "created by " .. C_AddOns.GetAddOnMetadata(addonname, "Author"))
+author:SetPoint("TOPLEFT", version, "BOTTOMLEFT", 0, -4)
 
--- Set dropdownmenu location
-BPBID_OptionsFormatMenu:ClearAllPoints()
-BPBID_OptionsFormatMenu:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 16, -8)
-BPBID_OptionsFormatMenu:Show()
+local description = CreateText(mainPage, "GameFontHighlight",
+    "Battle Pet BreedID displays the BreedID of pets in your journal, in battle, in chat links, and in item tooltips.")
+description:SetWidth(580)
+description:SetPoint("TOPLEFT", author, "BOTTOMLEFT", 0, -12)
 
--- Create array for dropdownmenu
+local defaultButton = CreateFrame("Button", nil, mainPage, "UIPanelButtonTemplate")
+defaultButton:SetSize(110, 24)
+defaultButton:SetText("Set Defaults")
+defaultButton:SetPoint("TOPLEFT", description, "BOTTOMLEFT", 0, -16)
+
+local shoutOuts = "Shoutout to the following for their various assists!\n" ..
+                  "- Adal4\n" ..
+                  "- GurliGebis\n" ..
+                  "- icbat\n" ..
+                  "- KyrosKrane\n" ..
+                  "- NoctusMirus-Proudmoore (Americas & Oceanic)\n" ..
+                  "- olescheller\n" ..
+                  "- Ro\n" ..
+                  "- skupfer"
+local shoutOut = CreateText(mainPage, "GameFontWhite", shoutOuts)
+shoutOut:SetPoint("TOPLEFT", defaultButton, "BOTTOMLEFT", 0, -32)
+
+---------------------------------------------------------------------------
+-- Access Options page
+---------------------------------------------------------------------------
+local baoc = NewColumn(accessPage, accessPage.title, 0, -40)
+baoc.Heading("Show in Blizzard's AddOns Compartment")
+baoc.Checkbox("Access", "AddOnsCompartment", "Show in Blizzard's AddOns Compartment (Changes take effect with UI Reload)")
+
+--[[ prepared for if the minimap idea is added
+local miniMap = NewColumn(accessPage, accessPage.title, 0, -100)
+miniMap.Heading("Show on your MiniMap")
+miniMap.Checkbox("Access", "MiniMapButton", "Show on MiniMap")
+--]]
+
+---------------------------------------------------------------------------
+-- Breed Options page
+---------------------------------------------------------------------------
 local formats = {
     "Number (3)",
     "Dual numbers (3/13)",
     "Letters (B/B)",
 }
 
--- Create array for text blurb
 local formatTexts = {
     "The number system was created by Blizzard developers and is used internally (it was discovered via the Web API). As such, it is fairly arbitrary (why does it start at 3?), but it was all we had at first. However, some people have learned the system by numbers, and a few older resources and addons use it.",
     "Same as numbers but for people who like a reminder that we cannot figure out the sex of pets in-game. Male pets are the first number (3 - 12) and female pets are the second number (13 - 22). Remember that not all pets can be both sexes. For example, all (?) Elemental type pets are exclusively male.",
     "The letter system was developed as a way to more quickly tell breeds apart from each other. Each letter represents one half of the stat contribution that makes up a breed. A few examples: S/S (#5) is a pure Speed breed. S/B (#11) is half Speed with the other half Balanced between all three stats. H/P (#7) is half Health and half Power.",
 }
 
--- Create text blurb explaining format choices
-local FormatTextBlurb = CreateFont("GameFontNormal", nil, nil, nil, "TOPLEFT", BPBID_OptionsFormatMenu, "TOPRIGHT" , 350, 100, 16, 24, formatTexts[tempformat])
-FormatTextBlurb:SetTextColor(1, 1, 1, 1)
+local formatMenu = BPBID_OptionsFormatMenu
+    or CreateFrame("Button", "BPBID_OptionsFormatMenu", breedPage, "UIDropDownMenuTemplate")
+formatMenu:ClearAllPoints()
+formatMenu:SetPoint("TOPLEFT", breedPage.title, "BOTTOMLEFT", -16, -12)
 
+local formatBlurb = CreateText(breedPage, "GameFontHighlight", "")
+formatBlurb:SetSize(580, 70)
+formatBlurb:SetPoint("TOPLEFT", formatMenu, "BOTTOMLEFT", 16, -8)
 
+local names = NewColumn(breedPage, formatBlurb, 0, -82)
+names.Heading("Show BreedIDs in the Name line...")
+names.Checkbox("Names", "PrimaryBattle", "In Battle (on primary pets)")
+names.Checkbox("Names", "BattleTooltip", "On in-battle tooltips")
+names.Checkbox("Names", "BPT", "In Item tooltips")
+names.Checkbox("Names", "FBPT", "In Chat Link tooltips")
+names.Checkbox("Names", "HSFUpdate", "In the Pet Journal scrolling frame")
+names.Checkbox("Names", "HSFUpdateRarity", "Color Pet Journal scrolling frame by rarity", true)
+names.Checkbox("Names", "PJT", "In the Pet Journal description tooltip")
+names.Checkbox("Names", "PJTRarity", "Color Pet Journal tooltip headers by rarity", true)
 
--- OnClick function for dropdownmenu
-local function BPBID_OptionsFormatMenu_OnClick(self, arg1, arg2, checked)
-    -- Update temp variable
-    BPBID_Options.format = arg1
-    
-    -- Update dropdownmenu text
-    UIDropDownMenu_SetText(BPBID_OptionsFormatMenu, formats[BPBID_Options.format])
-    
-    -- Update text blurb to the new choice
-    FormatTextBlurb:SetText(formatTexts[BPBID_Options.format])
-end
+---------------------------------------------------------------------------
+-- Tool Tips page (two columns, so it fits without scrolling)
+---------------------------------------------------------------------------
+local where = NewColumn(tooltipPage, tooltipPage.title, 0, -40)
+where.Checkbox("Tooltips", "Enabled", "Enable Battle Pet BreedID Tooltips")
+where.Heading("Show Battle Pet BreedID Tooltips...")
+where.Checkbox("Tooltips", "BattleTooltip", "In Battle")
+where.Checkbox("Tooltips", "BPT", "On Items")
+where.Checkbox("Tooltips", "FBPT", "On Chat Links")
+where.Checkbox("Tooltips", "PJT", "In the Pet Journal")
 
--- Initialization function for dropdownmenu
-local function BPBID_OptionsFormatMenu_Initialize(self, level)
-    local info = UIDropDownMenu_CreateInfo()
-    info = UIDropDownMenu_CreateInfo()
-    info.func = BPBID_OptionsFormatMenu_OnClick
-    info.arg1, info.text = 1, formats[1]
-    UIDropDownMenu_AddButton(info)
-    info.arg1, info.text = 2, formats[2]
-    UIDropDownMenu_AddButton(info)
-    info.arg1, info.text = 3, formats[3]
-    UIDropDownMenu_AddButton(info)
-end
+local what = NewColumn(tooltipPage, tooltipPage.title, 300, -40)
+what.Heading("In Tooltips, show...")
+what.Checkbox("Breedtip", "Current", "Current pet's breed")
+what.Checkbox("Breedtip", "Possible", "Current pet's possible breeds")
+what.Checkbox("Breedtip", "Collected", "Current pet's collected breeds")
+what.Checkbox("Breedtip", "SpeciesBase", "Pet species' base stats")
+what.Checkbox("Breedtip", "CurrentStats", "Current breed's base stats")
+what.Checkbox("Breedtip", "AllStats", "All breeds' base stats")
+what.Checkbox("Breedtip", "CurrentStats25", "Current breed's stats at level 25")
+what.Checkbox("Breedtip", "CurrentStats25Rare", "Always assume pet will be Rare at level 25", true)
+what.Checkbox("Breedtip", "AllStats25", "All breeds' stats at level 25")
+what.Checkbox("Breedtip", "AllStats25Rare", "Always assume pet will be Rare at level 25", true)
 
--- Final setup for dropdownmenu
-UIDropDownMenu_Initialize(BPBID_OptionsFormatMenu, BPBID_OptionsFormatMenu_Initialize)
-UIDropDownMenu_SetWidth(BPBID_OptionsFormatMenu, 148);
-UIDropDownMenu_SetButtonWidth(BPBID_OptionsFormatMenu, 124)
-UIDropDownMenu_SetText(BPBID_OptionsFormatMenu, formats[tempformat])
-UIDropDownMenu_JustifyText(BPBID_OptionsFormatMenu, "LEFT")
+---------------------------------------------------------------------------
+-- Behaviour
+---------------------------------------------------------------------------
+-- Child setting -> the setting in the same group that it depends on
+local PARENT = {
+    HSFUpdateRarity = "HSFUpdate",
+    PJTRarity = "PJT",
+    CurrentStats25Rare = "CurrentStats25",
+    AllStats25Rare = "AllStats25",
+}
 
--- Set on top of colored region
-local nameTitle = CreateFont("GameFontNormal", "Show BreedIDs in the Name line...")
-nameTitle:SetPoint("TOPLEFT", BPBID_OptionsFormatMenu, "BOTTOMLEFT", -8, -16)
-nameTitle:SetTextColor(1, 1, 1, 1)
+-- Value a child takes when its parent is ticked (unticking always clears it)
+local CHILD_ON_CHECK = {
+    HSFUpdate = { "HSFUpdateRarity", true },
+    PJT = { "PJTRarity", false },
+    CurrentStats25 = { "CurrentStats25Rare", true },
+    AllStats25 = { "AllStats25Rare", true },
+}
 
--- Make Names checkboxes
-local OptNamesPrimaryBattle = CreateCheckbox("In Battle (on primary pets)", 32, 32, "TOPLEFT", nameTitle, "BOTTOMLEFT", 0, 0)
-local OptNamesBattleTooltip = CreateCheckbox("On in-battle tooltips", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptNamesBPT = CreateCheckbox("In Item tooltips", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptNamesFBPT = CreateCheckbox("In Chat Link tooltips", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptNamesHSFUpdate = CreateCheckbox("In the Pet Journal scrolling frame", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptNamesHSFUpdateRarity = CreateCheckbox("Color Pet Journal scrolling frame by rarity.", 16, 16, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 32, 0, "GameFontNormalSmall")
-local OptNamesPJT = CreateCheckbox("In the Pet Journal description tooltip", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", -32, 0)
-local OptNamesPJTRarity = CreateCheckbox("Color Pet Journal tooltip headers by rarity", 16, 16, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 32, 0, "GameFontNormalSmall")
-
--- Above the Tooltips region's title (this checkbox disables the rest of them)
-local OptTooltipsEnabled = CreateCheckbox("Enable Battle Pet BreedID Tooltips", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", -32, -16)
-
--- Text above the Tooltips region
-local tooltipsTitle = CreateFont("GameFontNormal", "Show Battle Pet BreedID Tooltips...")
-tooltipsTitle:SetPoint("TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, -2)
-tooltipsTitle:SetTextColor(1, 1, 1, 1)
-
--- Make Tooltips checkboxes
-local OptTooltipsBattleTooltip = CreateCheckbox("In Battle", 32, 32, "TOPLEFT", tooltipsTitle, "BOTTOMLEFT", 0, 0)
-local OptTooltipsBPT = CreateCheckbox("On Items", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptTooltipsFBPT = CreateCheckbox("On Chat Links", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptTooltipsPJT = CreateCheckbox("In the Pet Journal", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-
--- Text above the Tooltips region
-local breedtipTitle = CreateFont("GameFontNormal", "In Tooltips, show...")
-breedtipTitle:SetPoint("TOP", FormatTextBlurb, "BOTTOM", -48, -8)
-breedtipTitle:SetTextColor(1, 1, 1, 1)
-
--- Make Breedtip checkboxes
-local OptBreedtipCurrent = CreateCheckbox("Current pet's breed", 32, 32, "TOPLEFT", breedtipTitle, "BOTTOMLEFT", 0, 0)
-local OptBreedtipPossible = CreateCheckbox("Current pet's possible breeds", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptBreedtipCollected = CreateCheckbox("Current's pet collected breeds", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptBreedtipSpeciesBase = CreateCheckbox("Pet species' base stats", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptBreedtipCurrentStats = CreateCheckbox("Current breed's base stats", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptBreedtipAllStats = CreateCheckbox("All breed's base stats", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptBreedtipCurrentStats25 = CreateCheckbox("Current breed's stats at level 25", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, 0)
-local OptBreedtipCurrentStats25Rare = CreateCheckbox("Always assume pet will be Rare at level 25", 16, 16, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 32, 0, "GameFontNormalSmall")
-local OptBreedtipAllStats25 = CreateCheckbox("All breeds' stats at level 25", 32, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", -32, 0)
-local OptBreedtipAllStats25Rare = CreateCheckbox("Always assume pet will be Rare at level 25", 16, 16, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 32, 0, "GameFontNormalSmall")
-
--- Text above the BlizzBug region
-local blizzbugTitle = CreateFont("GameFontNormal", "Fix Bugs:") -- Used to say "Fix Blizzard Bugs:"
-blizzbugTitle:SetPoint("TOPLEFT", OptBreedtipAllStats25Rare, "BOTTOMLEFT", -32, -16)
-blizzbugTitle:SetTextColor(1, 1, 1, 1)
-
-local OptDefaultButton = CreateButton("Defaults", 80, 32, "TOPLEFT", lastcheckbox, "BOTTOMLEFT", 0, -32)
-
--- Refresh all settings from storage
-local function BPBID_Options_Refresh()
-    -- Reset the dropdownmenu to the old value
-    UIDropDownMenu_SetText(BPBID_OptionsFormatMenu, formats[BPBID_Options.format])
-    
-    -- Reset the text blurb to the old value
-    FormatTextBlurb:SetText(formatTexts[BPBID_Options.format])
-    
-    -- Reset all the checkboxes to the old value
-    OptNamesPrimaryBattle:SetChecked(BPBID_Options.Names.PrimaryBattle)
-    OptNamesBattleTooltip:SetChecked(BPBID_Options.Names.BattleTooltip)
-    OptNamesBPT:SetChecked(BPBID_Options.Names.BPT)
-    OptNamesFBPT:SetChecked(BPBID_Options.Names.FBPT)
-    OptNamesHSFUpdate:SetChecked(BPBID_Options.Names.HSFUpdate)
-    OptNamesHSFUpdateRarity:SetChecked(BPBID_Options.Names.HSFUpdateRarity)
-    OptNamesPJT:SetChecked(BPBID_Options.Names.PJT)
-    OptNamesPJTRarity:SetChecked(BPBID_Options.Names.PJTRarity)
-    OptTooltipsEnabled:SetChecked(BPBID_Options.Tooltips.Enabled)
-    OptTooltipsBattleTooltip:SetChecked(BPBID_Options.Tooltips.BattleTooltip)
-    OptTooltipsBPT:SetChecked(BPBID_Options.Tooltips.BPT)
-    OptTooltipsFBPT:SetChecked(BPBID_Options.Tooltips.FBPT)
-    OptTooltipsPJT:SetChecked(BPBID_Options.Tooltips.PJT)
-    OptBreedtipCurrent:SetChecked(BPBID_Options.Breedtip.Current)
-    OptBreedtipPossible:SetChecked(BPBID_Options.Breedtip.Possible)
-    OptBreedtipSpeciesBase:SetChecked(BPBID_Options.Breedtip.SpeciesBase)
-    OptBreedtipCurrentStats:SetChecked(BPBID_Options.Breedtip.CurrentStats)
-    OptBreedtipAllStats:SetChecked(BPBID_Options.Breedtip.AllStats)
-    OptBreedtipCurrentStats25:SetChecked(BPBID_Options.Breedtip.CurrentStats25)
-    OptBreedtipCurrentStats25Rare:SetChecked(BPBID_Options.Breedtip.CurrentStats25Rare)
-    OptBreedtipAllStats25:SetChecked(BPBID_Options.Breedtip.AllStats25)
-    OptBreedtipAllStats25Rare:SetChecked(BPBID_Options.Breedtip.AllStats25Rare)
-    OptBreedtipCollected:SetChecked(BPBID_Options.Breedtip.Collected)
-
-    -- Enable/disable dependent checkboxes
-    if (OptNamesHSFUpdate:GetChecked()) then
-        OptNamesHSFUpdateRarity:Enable()
-    elseif (not OptNamesHSFUpdate:GetChecked()) then
-        OptNamesHSFUpdateRarity:Disable()
-    end
-    if (OptNamesPJT:GetChecked()) then
-        OptNamesPJTRarity:Enable()
-    elseif (not OptNamesPJT:GetChecked()) then
-        OptNamesPJTRarity:Disable()
-    end
-    if (OptTooltipsEnabled:GetChecked()) then
-        OptTooltipsBattleTooltip:Enable()
-        OptTooltipsBPT:Enable()
-        OptTooltipsFBPT:Enable()
-        OptTooltipsPJT:Enable()
-        OptBreedtipCurrent:Enable()
-        OptBreedtipPossible:Enable()
-        OptBreedtipSpeciesBase:Enable()
-        OptBreedtipCurrentStats:Enable()
-        OptBreedtipAllStats:Enable()
-        OptBreedtipCurrentStats25:Enable()
-        OptBreedtipCurrentStats25Rare:Enable()
-        OptBreedtipAllStats25:Enable()
-        OptBreedtipAllStats25Rare:Enable()
-        OptBreedtipCollected:Enable()
-    elseif (not OptTooltipsEnabled:GetChecked()) then
-        OptTooltipsBattleTooltip:Disable()
-        OptTooltipsBPT:Disable()
-        OptTooltipsFBPT:Disable()
-        OptTooltipsPJT:Disable()
-        OptBreedtipCurrent:Disable()
-        OptBreedtipPossible:Disable()
-        OptBreedtipSpeciesBase:Disable()
-        OptBreedtipCurrentStats:Disable()
-        OptBreedtipAllStats:Disable()
-        OptBreedtipCurrentStats25:Disable()
-        OptBreedtipCurrentStats25Rare:Disable()
-        OptBreedtipAllStats25:Disable()
-        OptBreedtipAllStats25Rare:Disable()
-        OptBreedtipCollected:Disable()
-    end
-
-    if (OptBreedtipCurrentStats25:GetChecked()) then
-        OptBreedtipCurrentStats25Rare:Enable()
-    elseif (not OptBreedtipCurrentStats25:GetChecked()) then
-        OptBreedtipCurrentStats25Rare:Disable()
-    end
-
-    if (OptBreedtipAllStats25:GetChecked()) then
-        OptBreedtipAllStats25Rare:Enable()
-    elseif (not OptBreedtipAllStats25:GetChecked()) then
-        OptBreedtipAllStats25Rare:Disable()
+-- Add any settings that older saved data doesn't have yet
+local function FillMissingSettings()
+    for group, values in pairs(DEFAULTS) do
+        if type(values) == "table" then
+            BPBID_Options[group] = BPBID_Options[group] or {}
+            for key, default in pairs(values) do
+                if BPBID_Options[group][key] == nil then
+                    BPBID_Options[group][key] = default
+                end
+            end
+        end
     end
 end
 
--- Enable/disable dependent checkboxes
-local function BPBID_OptNamesHSFUpdate_OnClick(self, button, down)
-    
-    -- Change value of dependent checkbox accordingly (default sub-checkbox to true)
-    if (OptNamesHSFUpdate:GetChecked()) then
-        BPBID_Options.Names.HSFUpdate = true
-        BPBID_Options.Names.HSFUpdateRarity = true
-    elseif (not OptNamesHSFUpdate:GetChecked()) then
-        BPBID_Options.Names.HSFUpdate = false
-        BPBID_Options.Names.HSFUpdateRarity = false
+-- Make every widget match the saved settings
+local function Refresh()
+    FillMissingSettings()
+    UIDropDownMenu_SetText(formatMenu, formats[BPBID_Options.format])
+    formatBlurb:SetText(formatTexts[BPBID_Options.format])
+
+    for _, box in ipairs(checkboxes) do
+        local settings = BPBID_Options[box.group]
+        box:SetChecked(settings[box.key])
+
+        local enabled = true
+        if box.group == "Breedtip" or (box.group == "Tooltips" and box.key ~= "Enabled") then
+            enabled = BPBID_Options.Tooltips.Enabled
+        end
+        if PARENT[box.key] then
+            enabled = enabled and settings[PARENT[box.key]]
+        end
+        box:SetEnabled(enabled and true or false)
     end
-    
-    -- A manual change has occurred (added in v1.0.8 to help update values added in new versions)
+end
+
+-- Undo font/width changes made to Blizzard tooltips when a name option is off
+local function RestoreBlizzardTooltips()
+    if (not BPBID_Options.Names.BattleTooltip) and internal.BattleFontSize then
+        PetBattlePrimaryUnitTooltip.Name:SetFont(unpack(internal.BattleFontSize, 1, 3))
+    end
+
+    if (not BPBID_Options.Names.BPT) and internal.BPTFontSize then
+        BattlePetTooltip.Name:SetFont(unpack(internal.BPTFontSize, 1, 3))
+    end
+
+    if not BPBID_Options.Names.FBPT then
+        local tip = FloatingBattlePetTooltip
+        tip:SetWidth(260)
+        tip.Name:SetWidth(238)
+        tip.BattlePet:SetWidth(238)
+        tip.PetType:SetPoint("TOP", tip.Name, "BOTTOM", 0, -5)
+        tip.Level:SetWidth(238)
+        tip.Delimiter:SetWidth(251)
+        tip.JournalClick:SetWidth(238)
+    end
+end
+
+-- Record a manual change (added in v1.0.8 to help update values added in new versions)
+local function MarkChanged()
     BPBID_Options.ManualChange = C_AddOns.GetAddOnMetadata(addonname, "Version")
-    
-    -- Refresh the options page to display the new values
-    BPBID_Options_Refresh()
 end
-local function BPBID_OptNamesPJT_OnClick(self, button, down)
-    
-    -- Change value of dependent checkbox accordingly (default sub-checkbox to false)
-    if (OptNamesPJT:GetChecked()) then
-        BPBID_Options.Names.PJT = true
-        BPBID_Options.Names.PJTRarity = false
-    elseif (not OptNamesPJT:GetChecked()) then
-        BPBID_Options.Names.PJT = false
-        BPBID_Options.Names.PJTRarity = false
+
+function OnCheckboxClick(box)
+    local checked = box:GetChecked() and true or false
+    BPBID_Options[box.group][box.key] = checked
+
+    local child = box.group ~= "Tooltips" and CHILD_ON_CHECK[box.key] -- PJT exists in both
+    if child then
+        BPBID_Options[box.group][child[1]] = checked and child[2]
     end
-    
-    -- A manual change has occurred (added in v1.0.8 to help update values added in new versions)
-    BPBID_Options.ManualChange = C_AddOns.GetAddOnMetadata(addonname, "Version")
-    
-    -- Refresh the options page to display the new values
-    BPBID_Options_Refresh()
-end
-local function BPBID_OptBreedtipCurrentStats25_OnClick(self, button, down)
-    
-    -- Change value of dependent checkbox accordingly (default sub-checkbox to true)
-    if (OptBreedtipCurrentStats25:GetChecked()) then
-        BPBID_Options.Breedtip.CurrentStats25 = true
-        BPBID_Options.Breedtip.CurrentStats25Rare = true
-    elseif (not OptBreedtipCurrentStats25:GetChecked()) then
-        BPBID_Options.Breedtip.CurrentStats25 = false
-        BPBID_Options.Breedtip.CurrentStats25Rare = false
+
+    -- The master switch resets (on) or clears (off) all tooltip settings
+    if box.group == "Tooltips" and box.key == "Enabled" then
+        for _, group in ipairs({ "Tooltips", "Breedtip" }) do
+            for key, default in pairs(DEFAULTS[group]) do
+                BPBID_Options[group][key] = checked and default
+            end
+        end
+        BPBID_Options.Tooltips.Enabled = checked
     end
-    
-    -- A manual change has occurred (added in v1.0.8 to help update values added in new versions)
-    BPBID_Options.ManualChange = C_AddOns.GetAddOnMetadata(addonname, "Version")
-    
-    -- Refresh the options page to display the new values
-    BPBID_Options_Refresh()
+
+    RestoreBlizzardTooltips()
+    MarkChanged()
+    Refresh()
 end
-local function BPBID_OptBreedtipAllStats25_OnClick(self, button, down)
-    
-    -- Change value of dependent checkbox accordingly (default sub-checkbox to true)
-    if (OptBreedtipAllStats25:GetChecked()) then
-        BPBID_Options.Breedtip.AllStats25 = true
-        BPBID_Options.Breedtip.AllStats25Rare = true
-    elseif (not OptBreedtipAllStats25:GetChecked()) then
-        BPBID_Options.Breedtip.AllStats25 = false
-        BPBID_Options.Breedtip.AllStats25Rare = false
+
+local function SetDefaults()
+    BPBID_Options = CopyTable(DEFAULTS)
+    Refresh()
+end
+
+defaultButton:SetScript("OnClick", SetDefaults)
+
+---------------------------------------------------------------------------
+-- Dropdown
+---------------------------------------------------------------------------
+local function FormatMenu_OnClick(self, choice)
+    BPBID_Options.format = choice
+    MarkChanged()
+    Refresh()
+end
+
+UIDropDownMenu_Initialize(formatMenu, function()
+    for index, label in ipairs(formats) do
+        local info = UIDropDownMenu_CreateInfo()
+        info.text, info.arg1 = label, index
+        info.func = FormatMenu_OnClick
+        info.checked = BPBID_Options and BPBID_Options.format == index -- not loaded yet on the first run
+        UIDropDownMenu_AddButton(info)
     end
-    
-    -- A manual change has occurred (added in v1.0.8 to help update values added in new versions)
-    BPBID_Options.ManualChange = C_AddOns.GetAddOnMetadata(addonname, "Version")
-    
-    -- Refresh the options page to display the new values
-    BPBID_Options_Refresh()
+end)
+UIDropDownMenu_SetWidth(formatMenu, 148)
+UIDropDownMenu_SetButtonWidth(formatMenu, 124)
+UIDropDownMenu_JustifyText(formatMenu, "LEFT")
+
+---------------------------------------------------------------------------
+-- Register with the Blizzard settings list
+---------------------------------------------------------------------------
+for _, page in ipairs({ mainPage, breedPage, tooltipPage }) do
+    page:SetScript("OnShow", Refresh)
+    page.OnRefresh = Refresh
 end
+mainPage.OnDefault = SetDefaults
 
--- Disable dependent checkboxes if unchecked
-local function BPBID_OptTooltipsEnabled_OnClick(self, button, down)
-    
-    -- If the checkbox is checked
-    if (OptTooltipsEnabled:GetChecked()) then
-        
-        -- Enable all tooltip-related checkboxes
-        OptTooltipsBattleTooltip:Enable()
-        OptTooltipsBPT:Enable()
-        OptTooltipsFBPT:Enable()
-        OptTooltipsPJT:Enable()
-        OptBreedtipCurrent:Enable()
-        OptBreedtipPossible:Enable()
-        OptBreedtipSpeciesBase:Enable()
-        OptBreedtipCurrentStats:Enable()
-        OptBreedtipAllStats:Enable()
-        OptBreedtipCurrentStats25:Enable()
-        OptBreedtipCurrentStats25Rare:Enable()
-        OptBreedtipAllStats25:Enable()
-        OptBreedtipAllStats25Rare:Enable()
-        OptBreedtipCollected:Enable()
-        
-        -- Restore defaults for previously disabled checkboxes
-        BPBID_Options.Tooltips.Enabled = true -- Enable Battle Pet BreedID Tooltips
-        BPBID_Options.Tooltips.BattleTooltip = true -- In Battle (PrimaryBattlePetUnitTooltip)
-        BPBID_Options.Tooltips.BPT = true -- On Items (BattlePetTooltip)
-        BPBID_Options.Tooltips.FBPT = true -- On Chat Links (FloatingBattlePetTooltip)
-        BPBID_Options.Tooltips.PJT = true -- In the Pet Journal (GameTooltip)
-        BPBID_Options.Breedtip.Current = true -- Current pet's breed
-        BPBID_Options.Breedtip.Possible = true -- Current pet's possible breeds
-        BPBID_Options.Breedtip.SpeciesBase = false -- Pet species' base stats
-        BPBID_Options.Breedtip.CurrentStats = false -- Current breed's base stats (level 1 Poor)
-        BPBID_Options.Breedtip.AllStats = false -- All breed's base stats (level 1 Poor)
-        BPBID_Options.Breedtip.CurrentStats25 = true -- Current breed's stats at level 25
-        BPBID_Options.Breedtip.CurrentStats25Rare = true -- Always assume pet will be Rare at level 25
-        BPBID_Options.Breedtip.AllStats25 = true -- All breeds' stats at level 25
-        BPBID_Options.Breedtip.AllStats25Rare = true -- Always assume pet will be Rare at level 25
-        
-    elseif (not OptTooltipsEnabled:GetChecked()) then
-        
-        -- Disable any tooltip-related checkboxes
-        OptTooltipsBattleTooltip:Disable()
-        OptTooltipsBPT:Disable()
-        OptTooltipsFBPT:Disable()
-        OptTooltipsPJT:Disable()
-        OptBreedtipCurrent:Disable()
-        OptBreedtipPossible:Disable()
-        OptBreedtipSpeciesBase:Disable()
-        OptBreedtipCurrentStats:Disable()
-        OptBreedtipAllStats:Disable()
-        OptBreedtipCurrentStats25:Disable()
-        OptBreedtipCurrentStats25Rare:Disable()
-        OptBreedtipAllStats25:Disable()
-        OptBreedtipAllStats25Rare:Disable()
-        OptBreedtipCollected:Disable()
-        
-        -- Uncheck all tooltip-related checkboxes
-        BPBID_Options.Tooltips.Enabled = false -- Enable Battle Pet BreedID Tooltips
-        BPBID_Options.Tooltips.BattleTooltip = false -- In Battle (PrimaryBattlePetUnitTooltip)
-        BPBID_Options.Tooltips.BPT = false -- On Items (BattlePetTooltip)
-        BPBID_Options.Tooltips.FBPT = false -- On Chat Links (FloatingBattlePetTooltip)
-        BPBID_Options.Tooltips.PJT = false -- In the Pet Journal (GameTooltip)
-        BPBID_Options.Breedtip.Current = false -- Current pet's breed
-        BPBID_Options.Breedtip.Possible = false -- Current pet's possible breeds
-        BPBID_Options.Breedtip.SpeciesBase = false -- Pet species' base stats
-        BPBID_Options.Breedtip.CurrentStats = false -- Current breed's base stats (level 1 Poor)
-        BPBID_Options.Breedtip.AllStats = false -- All breed's base stats (level 1 Poor)
-        BPBID_Options.Breedtip.CurrentStats25 = false -- Current breed's stats at level 25
-        BPBID_Options.Breedtip.CurrentStats25Rare = false -- Always assume pet will be Rare at level 25
-        BPBID_Options.Breedtip.AllStats25 = false -- All breeds' stats at level 25
-        BPBID_Options.Breedtip.AllStats25Rare = false -- Always assume pet will be Rare at level 25
-    end
-    
-    -- A manual change has occurred (added in v1.0.8 to help update values added in new versions)
-    BPBID_Options.ManualChange = C_AddOns.GetAddOnMetadata(addonname, "Version")
-    
-    -- Refresh the options page to display the new values
-    BPBID_Options_Refresh()
-end
-
-local function BPBID_Options_EnableAll()
-    OptNamesHSFUpdateRarity:Enable()
-    OptNamesPJTRarity:Enable()
-    OptTooltipsBattleTooltip:Enable()
-    OptTooltipsBPT:Enable()
-    OptTooltipsFBPT:Enable()
-    OptTooltipsPJT:Enable()
-    OptBreedtipCurrent:Enable()
-    OptBreedtipPossible:Enable()
-    OptBreedtipSpeciesBase:Enable()
-    OptBreedtipCurrentStats:Enable()
-    OptBreedtipAllStats:Enable()
-    OptBreedtipCurrentStats25:Enable()
-    OptBreedtipCurrentStats25Rare:Enable()
-    OptBreedtipAllStats25:Enable()
-    OptBreedtipAllStats25Rare:Enable()
-    OptBreedtipCollected:Enable()
-end
-
-local function BPBID_Options_Default()
-    
-    BPBID_Options = {}
-
-    BPBID_Options.format = 3
-
-    BPBID_Options.Names = {}
-    BPBID_Options.Names.PrimaryBattle = true -- In Battle (on primary pets for both owners)
-    BPBID_Options.Names.BattleTooltip = true -- In PrimaryBattlePetUnitTooltip's header (in-battle tooltips)
-    BPBID_Options.Names.BPT = true -- In BattlePetTooltip's header (items)
-    BPBID_Options.Names.FBPT = true -- In FloatingBattlePetTooltip's header (chat links)
-    BPBID_Options.Names.HSFUpdate = true -- In the Pet Journal scrolling frame
-    BPBID_Options.Names.HSFUpdateRarity = true -- Color Pet Journal scrolling frame entries by rarity
-    BPBID_Options.Names.PJT = true -- In the Pet Journal tooltip header
-    BPBID_Options.Names.PJTRarity = false -- Color Pet Journal tooltip headers by rarity
-
-    BPBID_Options.Tooltips = {}
-    BPBID_Options.Tooltips.Enabled = true -- Enable Battle Pet BreedID Tooltips
-    BPBID_Options.Tooltips.BattleTooltip = true -- In Battle (PrimaryBattlePetUnitTooltip)
-    BPBID_Options.Tooltips.BPT = true -- On Items (BattlePetTooltip)
-    BPBID_Options.Tooltips.FBPT = true -- On Chat Links (FloatingBattlePetTooltip)
-    BPBID_Options.Tooltips.PJT = true -- In the Pet Journal (GameTooltip)
-
-    BPBID_Options.Breedtip = {}
-    BPBID_Options.Breedtip.Current = true -- Current pet's breed
-    BPBID_Options.Breedtip.Possible = true -- Current pet's possible breeds
-    BPBID_Options.Breedtip.SpeciesBase = false -- Pet species' base stats
-    BPBID_Options.Breedtip.CurrentStats = false -- Current breed's base stats (level 1 Poor)
-    BPBID_Options.Breedtip.AllStats = false -- All breed's base stats (level 1 Poor)
-    BPBID_Options.Breedtip.CurrentStats25 = true -- Current breed's stats at level 25
-    BPBID_Options.Breedtip.CurrentStats25Rare = true -- Always assume pet will be Rare at level 25
-    BPBID_Options.Breedtip.AllStats25 = true -- All breeds' stats at level 25
-    BPBID_Options.Breedtip.AllStats25Rare = true -- Always assume pet will be Rare at level 25
-
-    -- Enable all checkboxes that can be enabled (defaults would enable them)
-    BPBID_Options_EnableAll()
-    
-    -- Refresh the options page to display the new defaults
-    BPBID_Options_Refresh()
-end
-
-local function BPBID_GeneralCheckbox_OnClick(self, button, down)
-    -- IF THE LAST TOOLTIP CALLED BEFORE THE OPTIONS ARE CHANGED HAS CHANGED FONT,
-    -- BAD STUFF WILL HAPPEN SO CALL ORIGINAL FONT CHANGING FUNCTIONS HERE
-    
-    -- Retrieve the rest of the settings from the checkboxes
-    BPBID_Options.Names.PrimaryBattle = OptNamesPrimaryBattle:GetChecked()
-    BPBID_Options.Names.BattleTooltip = OptNamesBattleTooltip:GetChecked()
-    BPBID_Options.Names.BPT = OptNamesBPT:GetChecked()
-    BPBID_Options.Names.FBPT = OptNamesFBPT:GetChecked()
-    BPBID_Options.Names.HSFUpdate = OptNamesHSFUpdate:GetChecked()
-    BPBID_Options.Names.HSFUpdateRarity = OptNamesHSFUpdateRarity:GetChecked()
-    BPBID_Options.Names.PJT = OptNamesPJT:GetChecked()
-    BPBID_Options.Names.PJTRarity = OptNamesPJTRarity:GetChecked()
-    BPBID_Options.Tooltips.Enabled = OptTooltipsEnabled:GetChecked()
-    BPBID_Options.Tooltips.BattleTooltip = OptTooltipsBattleTooltip:GetChecked()
-    BPBID_Options.Tooltips.BPT = OptTooltipsBPT:GetChecked()
-    BPBID_Options.Tooltips.FBPT = OptTooltipsFBPT:GetChecked()
-    BPBID_Options.Tooltips.PJT = OptTooltipsPJT:GetChecked()
-    BPBID_Options.Breedtip.Current = OptBreedtipCurrent:GetChecked()
-    BPBID_Options.Breedtip.Possible = OptBreedtipPossible:GetChecked()
-    BPBID_Options.Breedtip.SpeciesBase = OptBreedtipSpeciesBase:GetChecked()
-    BPBID_Options.Breedtip.CurrentStats = OptBreedtipCurrentStats:GetChecked()
-    BPBID_Options.Breedtip.AllStats = OptBreedtipAllStats:GetChecked()
-    BPBID_Options.Breedtip.CurrentStats25 = OptBreedtipCurrentStats25:GetChecked()
-    BPBID_Options.Breedtip.CurrentStats25Rare = OptBreedtipCurrentStats25Rare:GetChecked()
-    BPBID_Options.Breedtip.AllStats25 = OptBreedtipAllStats25:GetChecked()
-    BPBID_Options.Breedtip.AllStats25Rare = OptBreedtipAllStats25Rare:GetChecked()
-    BPBID_Options.Breedtip.Collected = OptBreedtipCollected:GetChecked()
-    
-    -- Fix fontsize for PrimaryBattlePetUnitTooltip (TODO: PetFrame)
-    if (not BPBID_Options.Names.BattleTooltip) and (internal.BattleFontSize) then
-        PetBattlePrimaryUnitTooltip.Name:SetFont(internal.BattleFontSize[1], internal.BattleFontSize[2], internal.BattleFontSize[3])
-    end
-    
-    -- Reset fontsize for BattlePetTooltip if original font size known
-    if (not BPBID_Options.Names.BPT) and (internal.BPTFontSize) then
-        BattlePetTooltip.Name:SetFont(internal.BPTFontSize[1], internal.BPTFontSize[2], internal.BPTFontSize[3])
-    end
-    
-    -- Fix width for FloatingBattlePetTooltip
-    if (not BPBID_Options.Names.FBPT) then
-        FloatingBattlePetTooltip:SetWidth(260)
-        FloatingBattlePetTooltip.Name:SetWidth(238)
-        FloatingBattlePetTooltip.BattlePet:SetWidth(238)
-        FloatingBattlePetTooltip.PetType:SetPoint("TOP", FloatingBattlePetTooltip.Name, "BOTTOM", 0, -5)
-        FloatingBattlePetTooltip.Level:SetWidth(238)
-        FloatingBattlePetTooltip.Delimiter:SetWidth(251)
-        FloatingBattlePetTooltip.JournalClick:SetWidth(238)
-    end
-    
-    -- A manual change has occurred (added in v1.0.8 to help update values added in new versions)
-    BPBID_Options.ManualChange = C_AddOns.GetAddOnMetadata(addonname, "Version")
-    
-    -- Refresh the options page to display the new defaults
-    BPBID_Options_Refresh()
-end
-
--- Refresh on show
-Options:SetScript("OnShow", BPBID_Options_Refresh)
-
--- Enable/disable dependent checkboxes
-OptNamesHSFUpdate:SetScript("OnClick", BPBID_OptNamesHSFUpdate_OnClick)
-OptNamesPJT:SetScript("OnClick", BPBID_OptNamesPJT_OnClick)
-OptTooltipsEnabled:SetScript("OnClick", BPBID_OptTooltipsEnabled_OnClick)
-OptBreedtipCurrentStats25:SetScript("OnClick", BPBID_OptBreedtipCurrentStats25_OnClick)
-OptBreedtipAllStats25:SetScript("OnClick", BPBID_OptBreedtipAllStats25_OnClick)
-
--- Toggle settings
-OptNamesPrimaryBattle:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptNamesBattleTooltip:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptNamesBPT:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptNamesFBPT:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptNamesHSFUpdateRarity:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptNamesPJTRarity:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptTooltipsBattleTooltip:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptTooltipsBPT:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptTooltipsFBPT:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptTooltipsPJT:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipCurrent:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipPossible:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipSpeciesBase:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipCurrentStats:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipAllStats:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipCurrentStats25Rare:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipAllStats25Rare:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-OptBreedtipCollected:SetScript("OnClick", BPBID_GeneralCheckbox_OnClick)
-
--- Reset to Defaults button
-OptDefaultButton:SetScript("OnClick", BPBID_Options_Default)
-
--- Set up required functions on frame
-Options.OnCommit = BPBID_GeneralCheckbox_OnClick
-Options.OnDefault = BPBID_Options_Default
-Options.OnRefresh = BPBID_Options_Refresh
-
--- Add the options panel to the Blizzard list
-local category = Settings.RegisterCanvasLayoutCategory(Options, properName, properName)
+local category = Settings.RegisterCanvasLayoutCategory(mainPage, properName, properName)
+Settings.RegisterCanvasLayoutSubcategory(category, accessPage, "Access Options")
+Settings.RegisterCanvasLayoutSubcategory(category, breedPage, "Breed Options")
+Settings.RegisterCanvasLayoutSubcategory(category, tooltipPage, "Tool Tips")
 if not (WOW_PROJECT_ID == WOW_PROJECT_MAINLINE) then category.ID = addonname end
 Settings.RegisterAddOnCategory(category)
 
 function GetBPBIDOptionsID()
-	return category.ID
+    return category.ID
 end

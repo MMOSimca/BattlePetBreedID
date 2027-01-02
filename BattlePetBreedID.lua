@@ -507,6 +507,13 @@ local function BPBID_Events_OnEvent(self, event, name, ...)
             BPBID_Options.Breedtip.Collected = true -- Collected breeds for current pet
         end
         
+        -- special catch for access options
+        if (not BPBID_Options.Access) then
+            BPBID_Options.Access = {}
+            BPBID_Options.Access.AddOnsCompartment = true -- Do we show in the Blizzard AddOns Compartment - default Yes
+            --BPBID_Options.Access.MiniMapButton = true -- Do we show in the MiniMap - default Yes
+        end
+
         -- Set up new system for detecting manual changes added in v1.0.8
         if (BPBID_Options.ManualChange == nil) then
             BPBID_Options.ManualChange = false
@@ -602,3 +609,8 @@ end
 
 -- Set our event handler function
 BPBID_Events:SetScript("OnEvent", BPBID_Events_OnEvent)
+
+-- Allow other files to read the options
+function GetBPBIDPreferences()
+    return BPBID_Options
+end
